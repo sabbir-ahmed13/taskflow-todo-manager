@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="TaskFlow — a premium, fast To-Do Manager. Add, prioritise, search and complete tasks. Your data stays in your browser." />
+  <title>TaskFlow — To-Do Manager</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='24' fill='%236d5cff'/%3E%3Cpath d='M28 52l16 16 30-36' stroke='white' stroke-width='11' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="styles.css" />
+  <script>
+    // Apply the saved theme before first paint to avoid a flash.
+    try {
+      var savedTheme = localStorage.getItem('taskflow.theme.v1');
+      if (savedTheme === 'dark' || savedTheme === 'light') {
+        document.documentElement.setAttribute('data-theme', savedTheme);
+      } else if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
+        document.documentElement.setAttribute('data-theme', 'dark');
+      }
+    } catch (e) { /* localStorage unavailable — default theme applies */ }
+  </script>
+</head>
+<body>
+  <div class="app">
+    <!-- ============ Sidebar ============ -->
+    <aside class="sidebar" aria-label="Task views">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12.5l5 5L20 6.5"/></svg>
+        </span>
+        <span class="brand-text">Task<strong>Flow</strong></span>
+      </div>
+
+      <nav class="side-nav" id="sideNav">
+        <p class="side-heading">Views</p>
+        <button type="button" class="side-link is-active" data-view="all">
+          <span class="side-icon" aria-hidden="true">▦</span> All tasks
+          <span class="side-count" id="countAll">0</span>
+        </button>
+        <button type="button" class="side-link" data-view="pending">
+          <span class="side-icon" aria-hidden="true">◐</span> Pending
+          <span class="side-count" id="countPending">0</span>
+        </button>
+        <button type="button" class="side-link" data-view="completed">
+          <span class="side-icon" aria-hidden="true">✓</span> Completed
+          <span class="side-count" id="countCompleted">0</span>
+        </button>
+
+        <p class="side-heading">Priority</p>
+        <button type="button" class="side-link" data-view="high">
+          <span class="dot dot-high" aria-hidden="true"></span> High
+          <span class="side-count" id="countHigh">0</span>
+        </button>
+        <button type="button" class="side-link" data-view="medium">
+          <span class="dot dot-medium" aria-hidden="true"></span> Medium
+          <span class="side-count" id="countMedium">0</span>
+        </button>
+        <button type="button" class="side-link" data-view="low">
+          <span class="dot dot-low" aria-hidden="true"></span> Low
+          <span class="side-count" id="countLow">0</span>
+        </button>
+      </nav>
+
+      <div class="side-progress">
+        <div class="side-progress-head">
+          <span>Overall progress</span>
+          <strong id="progressPercent">0%</strong>
+        </div>
+        <div class="progress-track" role="progressbar" aria-label="Overall progress"
+             aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="progressBarWrap">
+          <div class="progress-fill" id="progressFill"></div>
+        </div>
+        <p class="side-progress-note" id="progressNote">No tasks yet — add your first one.</p>
+      </div>
+    </aside>
+
+    <!-- ============ Main ============ -->
+    <main class="main">
+      <header class="topbar">
+        <div>
+          <h1 id="pageTitle">All tasks</h1>
+          <p class="subtitle" id="todayLine">Stay focused. Get things done.</p>
+        </div>
+        <div class="topbar-actions">
+          <div class="search-box">
+            <span class="search-icon" aria-hidden="true">⌕</span>
+            <input type="search" id="searchInput" placeholder="Search tasks…  ( / )"
+                   aria-label="Search tasks" autocomplete="off" />
+            <button type="button" id="clearSearchBtn" class="icon-btn search-clear"
+                    aria-label="Clear search" hidden>✕</button>
+          </div>
+          <button type="button" id="themeToggle" class="icon-btn theme-toggle"
+                  aria-label="Toggle dark / light mode" aria-pressed="false">
+            <span id="themeIcon" aria-hidden="true">☾</span>
+          </button>
+        </div>
+      </header>
+
+      <!-- Stats -->
+      <section class="stats" aria-label="Task statistics">
+        <article class="stat-card">
+          <span class="stat-icon stat-icon-total" aria-hidden="true">▦</span>
+          <div><p class="stat-value" id="statTotal">0</p><p class="stat-label">Total tasks</p></div>
+        </article>
+        <article class="stat-card">
+          <span class="stat-icon stat-icon-done" aria-hidden="true">✓</span>
+          <div><p class="stat-value" id="statCompleted">0</p><p class="stat-label">Completed</p></div>
+        </article>
+        <article class="stat-card">
+          <span class="stat-icon stat-icon-pending" aria-hidden="true">◐</span>
+          <div><p class="stat-value" id="statPending">0</p><p class="stat-label">Pending</p></div>
+        </article>
+        <article class="stat-card">
+          <span class="stat-icon stat-icon-high" aria-hidden="true">!</span>
+          <div><p class="stat-value" id="statHighPending">0</p><p class="stat-label">High priority open</p></div>
+        </article>
+      </section>
+
+      <!-- Add task -->
+      <section class="panel add-panel" aria-label="Add a task">
+        <form id="addForm" novalidate>
+          <div class="add-row">
+            <input type="text" id="taskTitle" class="title-input" maxlength="140"
+                   placeholder="What needs to be done?" aria-label="Task title" autocomplete="off" />
+            <select id="taskPriority" class="select" aria-label="Task priority">
+              <option value="high">🔴 High</option>
+              <option value="medium" selected>🟠 Medium</option>
+              <option value="low">🟢 Low</option>
+            </select>
+            <input type="date" id="taskDue" class="date-input" aria-label="Due date (optional)" />
+            <button type="submit" class="btn btn-primary" id="addBtn">＋ Add task</button>
+          </div>
+          <input type="text" id="taskNotes" class="notes-input" maxlength="240"
+                 placeholder="Notes (optional) — details, links, context…" aria-label="Task notes" autocomplete="off" />
+          <p class="form-error" id="formError" role="alert" hidden></p>
+        </form>
+      </section>
+
+      <!-- Toolbar -->
+      <section class="panel list-panel" aria-label="Task list">
+        <div class="toolbar">
+          <div class="filter-chips" id="filterChips" role="group" aria-label="Filter by status">
+            <button type="button" class="chip is-active" data-filter="all">All</button>
+            <button type="button" class="chip" data-filter="pending">Pending</button>
+            <button type="button" class="chip" data-filter="completed">Completed</button>
+          </div>
+          <div class="toolbar-right">
+            <label class="sort-label" for="sortSelect">Sort</label>
+            <select id="sortSelect" class="select select-sm">
+              <option value="created-desc" selected>Newest first</option>
+              <option value="created-asc">Oldest first</option>
+              <option value="priority">Priority</option>
+              <option value="due">Due date</option>
+              <option value="title">Title A–Z</option>
+            </select>
+            <button type="button" class="btn btn-ghost btn-sm" id="clearCompletedBtn">Clear completed</button>
+          </div>
+        </div>
+
+        <p class="list-meta" id="listMeta" aria-live="polite"></p>
+        <ul class="task-list" id="taskList"></ul>
+
+        <div class="empty-state" id="emptyState" hidden>
+          <div class="empty-art" aria-hidden="true">✓</div>
+          <h2 id="emptyTitle">Nothing here</h2>
+          <p id="emptyText">Add a task above to get started.</p>
+          <button type="button" class="btn btn-primary" id="emptyAddBtn">＋ Add a task</button>
+        </div>
+      </section>
+
+      <footer class="footer">
+        <p>TaskFlow saves everything in your browser (LocalStorage) — refresh and your tasks are still here. Press <kbd>/</kbd> to search, <kbd>Esc</kbd> to close dialogs.</p>
+      </footer>
+    </main>
+  </div>
+
+  <!-- ============ Edit dialog ============ -->
+  <div class="modal-backdrop" id="editBackdrop" hidden>
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="editHeading">
+      <div class="modal-head">
+        <h2 id="editHeading">Edit task</h2>
+        <button type="button" class="icon-btn" id="editCloseBtn" aria-label="Close edit dialog">✕</button>
+      </div>
+      <form id="editForm" novalidate>
+        <label class="field">
+          <span>Title</span>
+          <input type="text" id="editTitle" maxlength="140" autocomplete="off" />
+        </label>
+        <label class="field">
+          <span>Notes</span>
+          <input type="text" id="editNotes" maxlength="240" autocomplete="off" />
+        </label>
+        <div class="field-row">
+          <label class="field">
+            <span>Priority</span>
+            <select id="editPriority" class="select">
+              <option value="high">🔴 High</option>
+              <option value="medium">🟠 Medium</option>
+              <option value="low">🟢 Low</option>
+            </select>
+          </label>
+          <label class="field">
+            <span>Due date</span>
+            <input type="date" id="editDue" class="date-input" />
+          </label>
+        </div>
+        <p class="form-error" id="editError" role="alert" hidden></p>
+        <div class="modal-actions">
+          <button type="button" class="btn btn-ghost" id="editCancelBtn">Cancel</button>
+          <button type="submit" class="btn btn-primary" id="editSaveBtn">Save changes</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ============ Toast ============ -->
+  <div class="toast" id="toast" role="status" aria-live="polite" hidden>
+    <span id="toastText"></span>
+    <button type="button" class="toast-action" id="toastActionBtn" hidden>Undo</button>
+    <button type="button" class="toast-close" id="toastCloseBtn" aria-label="Dismiss notification">✕</button>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
